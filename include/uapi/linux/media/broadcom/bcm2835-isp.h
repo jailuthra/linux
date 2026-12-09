@@ -58,24 +58,24 @@ struct bcm2835_isp_custom_ccm {
  * enum bcm2835_isp_gain_format - format of the gains in the lens shading
  *				  tables.
  *
- * @GAIN_FORMAT_U0P8_1:		Gains are u0.8 format, starting at 1.0
- * @GAIN_FORMAT_U1P7_0:		Gains are u1.7 format, starting at 0.0
- * @GAIN_FORMAT_U1P7_1:		Gains are u1.7 format, starting at 1.0
- * @GAIN_FORMAT_U2P6_0:		Gains are u2.6 format, starting at 0.0
- * @GAIN_FORMAT_U2P6_1:		Gains are u2.6 format, starting at 1.0
- * @GAIN_FORMAT_U3P5_0:		Gains are u3.5 format, starting at 0.0
- * @GAIN_FORMAT_U3P5_1:		Gains are u3.5 format, starting at 1.0
- * @GAIN_FORMAT_U4P10:		Gains are u4.10 format, starting at 0.0
+ * @BCM2835_ISP_GAIN_FORMAT_U0P8_1:	Gains are u0.8 format, starting at 1.0
+ * @BCM2835_ISP_GAIN_FORMAT_U1P7_0:	Gains are u1.7 format, starting at 0.0
+ * @BCM2835_ISP_GAIN_FORMAT_U1P7_1:	Gains are u1.7 format, starting at 1.0
+ * @BCM2835_ISP_GAIN_FORMAT_U2P6_0:	Gains are u2.6 format, starting at 0.0
+ * @BCM2835_ISP_GAIN_FORMAT_U2P6_1:	Gains are u2.6 format, starting at 1.0
+ * @BCM2835_ISP_GAIN_FORMAT_U3P5_0:	Gains are u3.5 format, starting at 0.0
+ * @BCM2835_ISP_GAIN_FORMAT_U3P5_1:	Gains are u3.5 format, starting at 1.0
+ * @BCM2835_ISP_GAIN_FORMAT_U4P10:	Gains are u4.10 format, starting at 0.0
  */
 enum bcm2835_isp_gain_format {
-	GAIN_FORMAT_U0P8_1 = 0,
-	GAIN_FORMAT_U1P7_0 = 1,
-	GAIN_FORMAT_U1P7_1 = 2,
-	GAIN_FORMAT_U2P6_0 = 3,
-	GAIN_FORMAT_U2P6_1 = 4,
-	GAIN_FORMAT_U3P5_0 = 5,
-	GAIN_FORMAT_U3P5_1 = 6,
-	GAIN_FORMAT_U4P10  = 7,
+	BCM2835_ISP_GAIN_FORMAT_U0P8_1 = 0,
+	BCM2835_ISP_GAIN_FORMAT_U1P7_0 = 1,
+	BCM2835_ISP_GAIN_FORMAT_U1P7_1 = 2,
+	BCM2835_ISP_GAIN_FORMAT_U2P6_0 = 3,
+	BCM2835_ISP_GAIN_FORMAT_U2P6_1 = 4,
+	BCM2835_ISP_GAIN_FORMAT_U3P5_0 = 5,
+	BCM2835_ISP_GAIN_FORMAT_U3P5_1 = 6,
+	BCM2835_ISP_GAIN_FORMAT_U4P10  = 7,
 };
 
 /**
@@ -135,7 +135,7 @@ struct bcm2835_isp_geq {
 	struct bcm2835_isp_rational slope;
 };
 
-#define BCM2835_NUM_GAMMA_PTS 33
+#define BCM2835_ISP_NUM_GAMMA_PTS 33
 
 /**
  * struct bcm2835_isp_gamma - Gamma parameters.
@@ -148,8 +148,8 @@ struct bcm2835_isp_geq {
  */
 struct bcm2835_isp_gamma {
 	__u32 enabled;
-	__u16 x[BCM2835_NUM_GAMMA_PTS];
-	__u16 y[BCM2835_NUM_GAMMA_PTS];
+	__u16 x[BCM2835_ISP_NUM_GAMMA_PTS];
+	__u16 y[BCM2835_ISP_NUM_GAMMA_PTS];
 };
 
 /**
@@ -450,15 +450,16 @@ struct bcm2835_isp_params_digital_gain {
  * output of the ISP HW.  Instead, the MMAL firmware code maps the HW statistics
  * to the bcm2835_isp_stats structure.
  */
-#define DEFAULT_AWB_REGIONS_X 16
-#define DEFAULT_AWB_REGIONS_Y 12
+#define BCM2835_ISP_AWB_REGIONS_X 16
+#define BCM2835_ISP_AWB_REGIONS_Y 12
 
-#define NUM_HISTOGRAMS 2
-#define NUM_HISTOGRAM_BINS 128
-#define AWB_REGIONS (DEFAULT_AWB_REGIONS_X * DEFAULT_AWB_REGIONS_Y)
-#define FLOATING_REGIONS 16
-#define AGC_REGIONS 16
-#define FOCUS_REGIONS 12
+#define BCM2835_ISP_NUM_HISTOGRAMS 2
+#define BCM2835_ISP_NUM_HISTOGRAM_BINS 128
+#define BCM2835_ISP_AWB_REGIONS		\
+	(BCM2835_ISP_AWB_REGIONS_X * BCM2835_ISP_AWB_REGIONS_Y)
+#define BCM2835_ISP_FLOATING_REGIONS 16
+#define BCM2835_ISP_AGC_REGIONS 16
+#define BCM2835_ISP_FOCUS_REGIONS 12
 
 /**
  * struct bcm2835_isp_stats_hist - Histogram statistics
@@ -468,9 +469,9 @@ struct bcm2835_isp_params_digital_gain {
  * @b_hist:	Blue channel histogram.
  */
 struct bcm2835_isp_stats_hist {
-	__u32 r_hist[NUM_HISTOGRAM_BINS];
-	__u32 g_hist[NUM_HISTOGRAM_BINS];
-	__u32 b_hist[NUM_HISTOGRAM_BINS];
+	__u32 r_hist[BCM2835_ISP_NUM_HISTOGRAM_BINS];
+	__u32 g_hist[BCM2835_ISP_NUM_HISTOGRAM_BINS];
+	__u32 b_hist[BCM2835_ISP_NUM_HISTOGRAM_BINS];
 };
 
 /**
@@ -520,11 +521,11 @@ struct bcm2835_isp_stats_focus {
 struct bcm2835_isp_stats {
 	__u32 version;
 	__u32 size;
-	struct bcm2835_isp_stats_hist hist[NUM_HISTOGRAMS];
-	struct bcm2835_isp_stats_region awb_stats[AWB_REGIONS];
-	struct bcm2835_isp_stats_region floating_stats[FLOATING_REGIONS];
-	struct bcm2835_isp_stats_region agc_stats[AGC_REGIONS];
-	struct bcm2835_isp_stats_focus focus_stats[FOCUS_REGIONS];
+	struct bcm2835_isp_stats_hist hist[BCM2835_ISP_NUM_HISTOGRAMS];
+	struct bcm2835_isp_stats_region awb_stats[BCM2835_ISP_AWB_REGIONS];
+	struct bcm2835_isp_stats_region floating_stats[BCM2835_ISP_FLOATING_REGIONS];
+	struct bcm2835_isp_stats_region agc_stats[BCM2835_ISP_AGC_REGIONS];
+	struct bcm2835_isp_stats_focus focus_stats[BCM2835_ISP_FOCUS_REGIONS];
 };
 
 #endif /* __BCM2835_ISP_H_ */

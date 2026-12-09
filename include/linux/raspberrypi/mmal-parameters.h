@@ -863,8 +863,8 @@ struct mmal_parameter_isp_parameters {
 
 		struct_group(payload,
 			u32 enable;
-			u16 X[BCM2835_NUM_GAMMA_PTS];
-			u16 Y[BCM2835_NUM_GAMMA_PTS];
+			u16 X[BCM2835_ISP_NUM_GAMMA_PTS];
+			u16 Y[BCM2835_ISP_NUM_GAMMA_PTS];
 		);
 	} gamma;
 
