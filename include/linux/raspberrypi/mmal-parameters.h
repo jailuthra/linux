@@ -837,7 +837,7 @@ struct mmal_parameter_isp_parameters {
 		u32 update;
 
 		struct_group(payload,
-			u32 enable;
+			u32 enabled;
 			u16 black_level_r;
 			u16 black_level_g;
 			u16 black_level_b;
@@ -850,7 +850,7 @@ struct mmal_parameter_isp_parameters {
 		u32 update;
 
 		struct_group(payload,
-			u32 enable;
+			u32 enabled;
 			u32 offset;
 			struct bcm2835_isp_rational slope;
 			u8 padding[4];
@@ -862,7 +862,7 @@ struct mmal_parameter_isp_parameters {
 		u32 update;
 
 		struct_group(payload,
-			u32 enable;
+			u32 enabled;
 			u16 X[BCM2835_ISP_NUM_GAMMA_PTS];
 			u16 Y[BCM2835_ISP_NUM_GAMMA_PTS];
 		);
@@ -873,7 +873,7 @@ struct mmal_parameter_isp_parameters {
 		u32 update;
 
 		struct_group(payload,
-			u32 enable;
+			u32 enabled;
 			u32 constant;
 			struct bcm2835_isp_rational slope;
 			struct bcm2835_isp_rational strength;
@@ -886,7 +886,7 @@ struct mmal_parameter_isp_parameters {
 		u32 update;
 
 		struct_group(payload,
-			u32 enable;
+			u32 enabled;
 			struct bcm2835_isp_rational threshold;
 			struct bcm2835_isp_rational strength;
 			struct bcm2835_isp_rational limit;
@@ -898,7 +898,7 @@ struct mmal_parameter_isp_parameters {
 		u32 update;
 
 		struct_group(payload,
-			u32 enable;
+			u32 enabled;
 			u32 strength;
 			u8 padding[4];
 		);
@@ -909,7 +909,7 @@ struct mmal_parameter_isp_parameters {
 		u32 update;
 
 		struct_group(payload,
-			u32 enable;
+			u32 enabled;
 			u32 mode;
 			u8 padding[4];
 		);
@@ -920,7 +920,7 @@ struct mmal_parameter_isp_parameters {
 		u32 update;
 
 		struct_group(payload,
-			u32 enable;
+			u32 enabled;
 			struct bcm2835_isp_ccm ccm;
 			u8 padding[4];
 		);

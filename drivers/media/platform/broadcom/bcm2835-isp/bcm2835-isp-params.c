@@ -119,7 +119,7 @@ static void bcm2835_isp_params_##_name(struct mmal_parameter_isp_parameters *mma
 {										\
 	memcpy(&mmal_param->_mmal_substruct.payload,				\
 		      (void *)&block._param_field->_param_field,		\
-		      sizeof(block._param_field->_param_field));		\
+		      sizeof(mmal_param->_mmal_substruct.payload));		\
 	mmal_param->_mmal_substruct.update = 1;					\
 }
 
@@ -148,7 +148,7 @@ static void bcm2835_isp_params_lens_shading(struct mmal_parameter_isp_parameters
 	 * the table needs special handling though.
 	 */
 	prev_handle = mmal_param->lens_shading.mem_handle_table;
-	memcpy(&mmal_param->lens_shading.enabled, &block.ls->ls,
+	memcpy(&mmal_param->lens_shading.payload, &block.ls->ls,
 	       sizeof(block.ls->ls));
 
 	/*
@@ -312,8 +312,6 @@ static int bcm2835_isp_params_buf_prepare(struct vb2_buffer *vb)
 		return ret;
 
 	config = vb2_plane_vaddr(vb, 0);
-	if (config->version != BCM2835_ISP_PARAM_BUFFER_V1)
-		return -EINVAL;
 
 	/* Copy into scratch buffer */
 	memcpy(buf->config, config, BCM2835_ISP_PARAMS_BUF_SIZE);

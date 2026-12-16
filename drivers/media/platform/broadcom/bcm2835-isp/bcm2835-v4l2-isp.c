@@ -785,14 +785,13 @@ static int bcm2835_isp_node_enum_fmt(struct file *file, void *priv,
 	if (f->type != node->queue.type)
 		return -EINVAL;
 
-	if (f->index < node->num_supported_fmts) {
-		/* Format found */
-		f->pixelformat = node->supported_fmts[f->index]->fourcc;
-		f->flags = 0;
-		return 0;
-	}
+	if (f->index >= node->num_supported_fmts)
+		return -EINVAL;
 
-	return -EINVAL;
+	f->pixelformat = node->supported_fmts[f->index]->fourcc;
+	f->flags = 0;
+
+	return 0;
 }
 
 static int bcm2835_isp_enum_framesizes(struct file *file, void *priv,
@@ -829,6 +828,7 @@ static int bcm2835_isp_node_try_fmt(struct file *file, void *priv,
 {
 	struct bcm2835_isp_node *node = video_drvdata(file);
 	const struct bcm2835_isp_fmt *fmt;
+	bool is_rgb;
 
 	if (f->type != node->queue.type)
 		return -EINVAL;
@@ -837,45 +837,42 @@ static int bcm2835_isp_node_try_fmt(struct file *file, void *priv,
 	if (!fmt)
 		fmt = get_default_format(node);
 
-	if (!node_is_stats(node)) {
-		bool is_rgb;
-
-		f->fmt.pix.width = clamp_t(u32, f->fmt.pix.width, MIN_DIM,
-					   MAX_DIM);
-		f->fmt.pix.height = clamp_t(u32, f->fmt.pix.height, MIN_DIM,
-					    MAX_DIM);
-		f->fmt.pix.pixelformat = fmt->fourcc;
-
-		/*
-		 * Fill in the actual colour space when the requested one was
-		 * not supported. This also catches the case when the "default"
-		 * colour space was requested (as that's never in the mask).
-		 */
-		if (!(BCM2835_ISP_COLORSPACE_MASK(f->fmt.pix.colorspace) &
-		      fmt->colorspace_mask))
-			f->fmt.pix.colorspace = fmt->colorspace_default;
-		/* In all cases, we only support the defaults for these: */
-		f->fmt.pix.ycbcr_enc = V4L2_MAP_YCBCR_ENC_DEFAULT(f->fmt.pix.colorspace);
-		f->fmt.pix.xfer_func = V4L2_MAP_XFER_FUNC_DEFAULT(f->fmt.pix.colorspace);
-		/* RAW counts as sRGB here so that we get full range. */
-		is_rgb = f->fmt.pix.colorspace == V4L2_COLORSPACE_SRGB ||
-			f->fmt.pix.colorspace == V4L2_COLORSPACE_RAW;
-		f->fmt.pix.quantization = V4L2_MAP_QUANTIZATION_DEFAULT(is_rgb,
-									f->fmt.pix.colorspace,
-									f->fmt.pix.ycbcr_enc);
-
-		/* Respect any stride value (suitably aligned) that was requested. */
-		f->fmt.pix.bytesperline = max(get_bytesperline(f->fmt.pix.width, fmt),
-					      ALIGN(f->fmt.pix.bytesperline,
-						    fmt->bytesperline_align));
-		f->fmt.pix.field = V4L2_FIELD_NONE;
-		f->fmt.pix.sizeimage =
-			get_sizeimage(f->fmt.pix.bytesperline, f->fmt.pix.width,
-				      f->fmt.pix.height, fmt);
-	} else {
+	if (node_is_stats(node)) {
 		f->fmt.meta.dataformat = fmt->fourcc;
 		f->fmt.meta.buffersize = node->port->minimum_buffer.size;
+		return 0;
 	}
+
+	f->fmt.pix.width = clamp_t(u32, f->fmt.pix.width, MIN_DIM, MAX_DIM);
+	f->fmt.pix.height = clamp_t(u32, f->fmt.pix.height, MIN_DIM, MAX_DIM);
+	f->fmt.pix.pixelformat = fmt->fourcc;
+
+	/*
+	 * Fill in the actual colour space when the requested one was
+	 * not supported. This also catches the case when the "default"
+	 * colour space was requested (as that's never in the mask).
+	 */
+	if (!(BCM2835_ISP_COLORSPACE_MASK(f->fmt.pix.colorspace) &
+	      fmt->colorspace_mask))
+		f->fmt.pix.colorspace = fmt->colorspace_default;
+	/* In all cases, we only support the defaults for these: */
+	f->fmt.pix.ycbcr_enc = V4L2_MAP_YCBCR_ENC_DEFAULT(f->fmt.pix.colorspace);
+	f->fmt.pix.xfer_func = V4L2_MAP_XFER_FUNC_DEFAULT(f->fmt.pix.colorspace);
+	/* RAW counts as sRGB here so that we get full range. */
+	is_rgb = f->fmt.pix.colorspace == V4L2_COLORSPACE_SRGB ||
+		f->fmt.pix.colorspace == V4L2_COLORSPACE_RAW;
+	f->fmt.pix.quantization = V4L2_MAP_QUANTIZATION_DEFAULT(is_rgb,
+								f->fmt.pix.colorspace,
+								f->fmt.pix.ycbcr_enc);
+
+	/* Respect any stride value (suitably aligned) that was requested. */
+	f->fmt.pix.bytesperline = max(get_bytesperline(f->fmt.pix.width, fmt),
+				      ALIGN(f->fmt.pix.bytesperline,
+					    fmt->bytesperline_align));
+	f->fmt.pix.field = V4L2_FIELD_NONE;
+	f->fmt.pix.sizeimage = get_sizeimage(f->fmt.pix.bytesperline,
+					     f->fmt.pix.width,
+					     f->fmt.pix.height, fmt);
 
 	return 0;
 }
@@ -1251,7 +1248,6 @@ static void media_controller_unregister(struct bcm2835_isp_dev *dev)
 		dev->media_device_registered = false;
 	}
 
-	kfree(dev->entity.name);
 	dev->entity.name = NULL;
 
 	if (dev->media_entity_registered) {
@@ -1265,18 +1261,11 @@ static void media_controller_unregister(struct bcm2835_isp_dev *dev)
 static int media_controller_register(struct bcm2835_isp_dev *dev)
 {
 	struct media_entity *entity;
-	char *name;
 	int ret;
 
 	v4l2_dbg(2, debug, &dev->v4l2_dev, "Registering with media controller\n");
 
-	name = kmalloc(BCM2835_ISP_ENTITY_NAME_LEN, GFP_KERNEL);
-	if (!name) {
-		ret = -ENOMEM;
-		goto done;
-	}
-	snprintf(name, BCM2835_ISP_ENTITY_NAME_LEN, "bcm2835-isp");
-	dev->entity.name = name;
+	dev->entity.name = BCM2835_ISP_NAME;
 	dev->entity.obj_type = MEDIA_ENTITY_TYPE_BASE;
 	dev->entity.function = MEDIA_ENT_F_PROC_VIDEO_ISP;
 

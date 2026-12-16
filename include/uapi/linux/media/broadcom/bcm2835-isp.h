@@ -251,22 +251,8 @@ struct bcm2835_isp_digital_gain {
 };
 
 /*
- * BCM2835 ISP extensible parameters buffer definitions.
- *
- * The extensible parameters mechanism allows userspace to submit ISP
- * configuration parameters as a buffer containing a series of tagged
- * blocks rather than individual V4L2 controls. This enables atomic
- * application of multiple parameters in a single operation.
+ * ISP extensible parameter structures.
  */
-
-/**
- * enum bcm2835_isp_param_buffer_version - BCM2835 ISP parameters buffer version
- *
- * @BCM2835_ISP_PARAM_BUFFER_V1: First version of parameters buffer format
- */
-enum bcm2835_isp_param_buffer_version {
-	BCM2835_ISP_PARAM_BUFFER_V1 = V4L2_ISP_PARAMS_VERSION_V1,
-};
 
 /**
  * enum bcm2835_isp_param_block_type - BCM2835 ISP parameter block types
