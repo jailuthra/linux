@@ -18,8 +18,13 @@ buffer to the driver.
 
 Each block begins with a :c:type:`v4l2_isp_params_block_header` and embeds the
 block-specific payload. The header ``type`` must be set to a value from
-:c:type:`bcm2835_isp_param_block_type`, ``size`` must match the block size, and
-``flags`` can be used to enable or disable the block.
+:c:type:`bcm2835_isp_param_block_type`, ``size`` must match the block size.
+
+The ISP is controlled by a firmware which reads the ``.enabled`` field in the
+parameter structure (if present) to determine whether to enable or disable a
+block. The ``flags`` in the block header are not forwarded to firmware, but
+applications may set ``V4L2_ISP_PARAMS_FL_BLOCK_ENABLE`` unconditionally for
+clarity.
 
 Example: enqueue two parameter blocks (black level and gamma)
 -------------------------------------------------------------
@@ -41,6 +46,7 @@ Example: enqueue two parameter blocks (black level and gamma)
 	black->header.flags |= V4L2_ISP_PARAMS_FL_BLOCK_ENABLE;
 	black->header.size = sizeof(*black);
 
+	/* Must set .enabled = 1 for the firmware to actually apply it */
 	black->black_level.enabled = 1;
 	black->black_level.black_level_r = 64;
 	black->black_level.black_level_g = 64;

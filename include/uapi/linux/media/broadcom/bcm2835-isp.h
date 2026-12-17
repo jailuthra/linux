@@ -92,6 +92,7 @@ enum bcm2835_isp_gain_format {
  * @corner_sampled:	Whether the gains are sampled at the corner points
  *			of the grid cells or in the cell centres.
  * @gain_format:	Format of the gains (see enum &bcm2835_isp_gain_format).
+ * @padding:		Unused padding.
  */
 struct bcm2835_isp_lens_shading {
 	__u32 enabled;
@@ -103,6 +104,7 @@ struct bcm2835_isp_lens_shading {
 	__u32 ref_transform;
 	__u32 corner_sampled;
 	__u32 gain_format;
+	__u8 padding[4]; /* Unused */
 };
 
 /**
@@ -119,7 +121,7 @@ struct bcm2835_isp_black_level {
 	__u16 black_level_r;
 	__u16 black_level_g;
 	__u16 black_level_b;
-	__u8 padding[2]; /* Unused */
+	__u8 padding[6]; /* Unused */
 };
 
 /**
@@ -198,12 +200,14 @@ struct bcm2835_isp_denoise {
  * @threshold:	Threshold at which to start sharpening pixels.
  * @strength:	Strength with which pixel sharpening increases.
  * @limit:	Limit to the amount of sharpening applied.
+ * @padding:	Unused padding.
  */
 struct bcm2835_isp_sharpen {
 	__u32 enabled;
 	struct bcm2835_isp_rational threshold;
 	struct bcm2835_isp_rational strength;
 	struct bcm2835_isp_rational limit;
+	__u8 padding[4]; /* Unused */
 };
 
 /**
@@ -252,6 +256,11 @@ struct bcm2835_isp_digital_gain {
 
 /*
  * ISP extensible parameter structures.
+ *
+ * Note: For blocks whose payload contains an ``enabled`` field, userspace
+ * must set ``enabled`` directly to enable or disable the function in
+ * firmware; ``V4L2_ISP_PARAMS_FL_BLOCK_ENABLE`` in the block header is not
+ * sufficient on its own.
  */
 
 /**
