@@ -35,10 +35,6 @@ static unsigned int debug;
 module_param(debug, uint, 0644);
 MODULE_PARM_DESC(debug, "activates debug info");
 
-static unsigned int video_nr[BCM2835_ISP_NUM_INSTANCES] = { 13 };
-module_param_array(video_nr, uint, NULL, 0644);
-MODULE_PARM_DESC(video_nr, "base video device numbers");
-
 #define BCM2835_ISP_NAME "bcm2835-isp"
 
 #define BCM2835_ISP_NUM_OUTPUTS 1
@@ -1176,7 +1172,7 @@ static int bcm2835_isp_register_node(struct bcm2835_isp_dev *dev,
 	if (ret)
 		goto queue_cleanup;
 
-	ret = video_register_device(vfd, VFL_TYPE_VIDEO, video_nr[instance]);
+	ret = video_register_device(vfd, VFL_TYPE_VIDEO, -1);
 	if (ret) {
 		v4l2_err(&dev->v4l2_dev,
 			 "Failed to register video %s device node\n",
@@ -1371,9 +1367,7 @@ static int bcm2835_isp_probe_instance(struct vchiq_device *device,
 	/* Register extensible params node */
 	dev->params = bcm2835_isp_params_register(&dev->v4l2_dev, dev->dev,
 						  dev->mmal_instance,
-						  &dev->component->input[0],
-						  video_nr[instance] +
-						  BCM2835_ISP_NUM_NODES);
+						  &dev->component->input[0]);
 	if (IS_ERR(dev->params))
 		return PTR_ERR(dev->params);
 

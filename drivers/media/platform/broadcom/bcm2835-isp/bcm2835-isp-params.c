@@ -396,7 +396,7 @@ static const struct v4l2_file_operations bcm2835_isp_params_fops = {
 struct bcm2835_isp_params *
 bcm2835_isp_params_register(struct v4l2_device *v4l2_dev, struct device *dev,
 			    struct vchiq_mmal_instance *mmal_instance,
-			    struct vchiq_mmal_port *port, int video_nr)
+			    struct vchiq_mmal_port *port)
 {
 	struct mmal_parameter_isp_parameters mmal_param = { 0 };
 	struct bcm2835_isp_params *params;
@@ -465,7 +465,7 @@ bcm2835_isp_params_register(struct v4l2_device *v4l2_dev, struct device *dev,
 
 	video_set_drvdata(vdev, params);
 
-	ret = video_register_device(vdev, VFL_TYPE_VIDEO, video_nr);
+	ret = video_register_device(vdev, VFL_TYPE_VIDEO, -1);
 	if (ret) {
 		dev_err(dev, "Failed to register params device node\n");
 		goto err_entity_cleanup;

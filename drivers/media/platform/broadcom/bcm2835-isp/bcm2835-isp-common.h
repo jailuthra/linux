@@ -37,7 +37,7 @@ struct bcm2835_isp_params {
 struct bcm2835_isp_params *
 bcm2835_isp_params_register(struct v4l2_device *v4l2_dev, struct device *dev,
 			    struct vchiq_mmal_instance *mmal_instance,
-			    struct vchiq_mmal_port *port, int video_nr);
+			    struct vchiq_mmal_port *port);
 
 void bcm2835_isp_params_unregister(struct bcm2835_isp_params *params);
 
