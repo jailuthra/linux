@@ -124,8 +124,6 @@ struct bcm2835_isp_dev {
 	struct device *dev;
 	struct media_device mdev;
 	struct media_entity entity;
-	bool media_device_registered;
-	bool media_entity_registered;
 	struct vchiq_mmal_instance *mmal_instance;
 	struct vchiq_mmal_component *component;
 	struct completion frame_cmplt;
@@ -210,7 +208,8 @@ bcm2835_isp_find_format(struct v4l2_format *f, struct bcm2835_isp_node *node)
 	return bcm2835_isp_find_format_by_fourcc(fmt, node);
 }
 
-/* vb2_to_mmal_buffer() - converts vb2 buffer header to MMAL
+/*
+ * bcm2835_isp_vb2_to_mmal_buffer() - converts vb2 buffer header to MMAL
  *
  * Copies all the required fields from a VB2 buffer to the MMAL buffer header,
  * ready for sending to the VPU.
@@ -276,14 +275,12 @@ static void bcm2835_isp_mmal_buffer_cb(struct vchiq_mmal_instance *instance,
 		complete(&dev->frame_cmplt);
 }
 
-struct colorspace_translation {
-	enum v4l2_colorspace v4l2_value;
-	u32 mmal_value;
-};
-
 static u32 bcm2835_isp_translate_color_space(enum v4l2_colorspace color_space)
 {
-	static const struct colorspace_translation translations[] = {
+	static const struct {
+		enum v4l2_colorspace v4l2_value;
+		u32 mmal_value;
+	} translations[] = {
 		{ V4L2_COLORSPACE_DEFAULT, MMAL_COLOR_SPACE_UNKNOWN },
 		{ V4L2_COLORSPACE_SMPTE170M, MMAL_COLOR_SPACE_ITUR_BT601 },
 		{ V4L2_COLORSPACE_SMPTE240M, MMAL_COLOR_SPACE_SMPTE240M },
@@ -302,9 +299,8 @@ static u32 bcm2835_isp_translate_color_space(enum v4l2_colorspace color_space)
 		/* V4L2_COLORSPACE_RAW unavailable */
 		/* V4L2_COLORSPACE_DCI_P3 unavailable */
 	};
-	unsigned int i;
 
-	for (i = 0; i < ARRAY_SIZE(translations); i++) {
+	for (unsigned int i = 0; i < ARRAY_SIZE(translations); i++) {
 		if (color_space == translations[i].v4l2_value)
 			return translations[i].mmal_value;
 	}
@@ -1087,9 +1083,7 @@ static int bcm2835_isp_register_node(struct bcm2835_isp_dev *dev,
 	vfd = &node->vfd;
 	queue = &node->queue;
 	queue->type = bcm2835_isp_index_to_q_type(index);
-	/*
-	 * Setup the node type-specific params.
-	 */
+	/* Setup the node type-specific params. */
 	switch (queue->type) {
 	case V4L2_BUF_TYPE_VIDEO_OUTPUT:
 		vfd->device_caps = V4L2_CAP_VIDEO_OUTPUT | V4L2_CAP_STREAMING;
@@ -1217,10 +1211,8 @@ static void bcm2835_isp_unregister_node(struct bcm2835_isp_node *node)
 		 "Unregistering node %s[%d] device node /dev/video%d\n",
 		 node->name, node->id, node->vfd.num);
 
-	if (node->registered) {
-		video_unregister_device(&node->vfd);
-		vb2_queue_release(&node->queue);
-	}
+	if (node->registered)
+		vb2_video_unregister_device(&node->vfd);
 
 	/*
 	 * node->supported_fmts.list is free'd automatically
@@ -1236,19 +1228,11 @@ static void bcm2835_isp_media_controller_unregister(struct bcm2835_isp_dev *dev)
 	v4l2_dbg(2, debug, &dev->v4l2_dev,
 		 "Unregister from media controller\n");
 
-	if (dev->media_device_registered) {
-		media_device_unregister(&dev->mdev);
-		media_device_cleanup(&dev->mdev);
-		dev->media_device_registered = false;
-	}
+	media_device_unregister_entity(&dev->entity);
+	media_device_unregister(&dev->mdev);
+	media_device_cleanup(&dev->mdev);
 
 	dev->entity.name = NULL;
-
-	if (dev->media_entity_registered) {
-		media_device_unregister_entity(&dev->entity);
-		dev->media_entity_registered = false;
-	}
-
 	dev->v4l2_dev.mdev = NULL;
 }
 
@@ -1273,13 +1257,11 @@ static int bcm2835_isp_media_controller_register(struct bcm2835_isp_dev *dev)
 	ret = media_entity_pads_init(&dev->entity, BCM2835_ISP_NUM_ENTITY_PADS,
 				     dev->pad);
 	if (ret)
-		goto done;
+		return ret;
 
 	ret = media_device_register_entity(&dev->mdev, &dev->entity);
 	if (ret)
-		goto done;
-
-	dev->media_entity_registered = true;
+		return ret;
 
 	for (unsigned int i = 0; i < BCM2835_ISP_NUM_NODES; i++) {
 		entity = &dev->node[i].vfd.entity;
@@ -1296,7 +1278,7 @@ static int bcm2835_isp_media_controller_register(struct bcm2835_isp_dev *dev)
 						    MEDIA_LNK_FL_IMMUTABLE |
 						    MEDIA_LNK_FL_ENABLED);
 		if (ret)
-			goto done;
+			return ret;
 	}
 
 	entity = &dev->params->vdev.entity;
@@ -1305,13 +1287,9 @@ static int bcm2835_isp_media_controller_register(struct bcm2835_isp_dev *dev)
 				    MEDIA_LNK_FL_IMMUTABLE |
 				    MEDIA_LNK_FL_ENABLED);
 	if (ret)
-		goto done;
+		return ret;
 
-	ret = media_device_register(&dev->mdev);
-	if (!ret)
-		dev->media_device_registered = true;
-done:
-	return ret;
+	return media_device_register(&dev->mdev);
 }
 
 static void bcm2835_isp_remove_instance(struct bcm2835_isp_dev *dev)
