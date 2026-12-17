@@ -92,8 +92,7 @@ struct bcm2835_isp_q_data {
  */
 struct bcm2835_isp_node {
 	int vfl_dir;
-	unsigned int id;
-	const char *name;
+	char name[16];
 	struct vchiq_mmal_port *port;
 	struct video_device vfd;
 	struct media_pad pad;
@@ -250,10 +249,8 @@ static void bcm2835_isp_mmal_buffer_cb(struct vchiq_mmal_instance *instance,
 	q_buf = container_of(mmal_buf, struct bcm2835_isp_buffer, mmal);
 	vb2 = &q_buf->vb;
 	v4l2_dbg(2, debug, &dev->v4l2_dev,
-		 "%s: port:%s[%d], status:%d, buf:%p, dmabuf:%p, length:%lu, flags %u, pts %lld\n",
-		 __func__,
-		 bcm2835_isp_node_is_output(node) ? "input" : "output",
-		 node->id, status, mmal_buf, mmal_buf->dma_buf,
+		 "%s: port:%s, status:%d, buf:%p, dmabuf:%p, length:%lu, flags %u, pts %lld\n",
+		 __func__, node->name, status, mmal_buf, mmal_buf->dma_buf,
 		 mmal_buf->length, mmal_buf->mmal_flags, mmal_buf->pts);
 
 	if (status) {
@@ -323,7 +320,7 @@ static void bcm2835_isp_setup_mmal_port_format(struct bcm2835_isp_node *node,
 	port->es.video.crop.y = 0;
 	port->es.video.color_space =
 		bcm2835_isp_translate_color_space(q_data->colorspace);
-};
+}
 
 static int bcm2835_isp_setup_mmal_port(struct bcm2835_isp_node *node)
 {
@@ -331,8 +328,8 @@ static int bcm2835_isp_setup_mmal_port(struct bcm2835_isp_node *node)
 	unsigned int enable = 1;
 	int ret;
 
-	v4l2_dbg(2, debug, &dev->v4l2_dev, "%s: setup %s[%d]\n", __func__,
-		 node->name, node->id);
+	v4l2_dbg(2, debug, &dev->v4l2_dev, "%s: setup %s\n", __func__,
+		 node->name);
 
 	vchiq_mmal_port_parameter_set(dev->mmal_instance, node->port,
 				      MMAL_PARAMETER_ZERO_COPY, &enable,
@@ -384,8 +381,8 @@ static int bcm2835_isp_node_queue_setup(struct vb2_queue *q,
 	size = node->q_data.sizeimage;
 	if (size == 0) {
 		v4l2_err(&node->dev->v4l2_dev,
-			 "%s: Image size unset in queue_setup for node %s[%d]\n",
-			 __func__, node->name, node->id);
+			 "%s: Image size unset in queue_setup for node %s\n",
+			 __func__, node->name);
 		return -EINVAL;
 	}
 
@@ -403,8 +400,8 @@ static int bcm2835_isp_node_queue_setup(struct vb2_queue *q,
 	node->port->current_buffer.num = *nbuffers;
 
 	v4l2_dbg(2, debug, &node->dev->v4l2_dev,
-		 "%s: Image size %u, nbuffers %u for node %s[%d]\n",
-		 __func__, sizes[0], *nbuffers, node->name, node->id);
+		 "%s: Image size %u, nbuffers %u for node %s\n",
+		 __func__, sizes[0], *nbuffers, node->name);
 	return 0;
 }
 
@@ -527,8 +524,8 @@ static int bcm2835_isp_node_start_streaming(struct vb2_queue *q,
 	struct bcm2835_isp_dev *dev = node->dev;
 	int ret;
 
-	v4l2_dbg(1, debug, &dev->v4l2_dev, "%s: node %s[%d] (count %u)\n",
-		 __func__, node->name, node->id, count);
+	v4l2_dbg(1, debug, &dev->v4l2_dev, "%s: node %s (count %u)\n",
+		 __func__, node->name, count);
 
 	ret = vchiq_mmal_component_enable(dev->mmal_instance, dev->component);
 	if (ret) {
@@ -556,8 +553,8 @@ static void bcm2835_isp_node_stop_streaming(struct vb2_queue *q)
 	struct bcm2835_isp_dev *dev = node->dev;
 	int ret;
 
-	v4l2_dbg(1, debug, &dev->v4l2_dev, "%s: node %s[%d], mmal port %p\n",
-		 __func__, node->name, node->id, node->port);
+	v4l2_dbg(1, debug, &dev->v4l2_dev, "%s: node %s, mmal port %p\n",
+		 __func__, node->name, node->port);
 
 	init_completion(&dev->frame_cmplt);
 
@@ -873,8 +870,7 @@ static int bcm2835_isp_node_s_fmt(struct file *file, void *priv,
 		return ret;
 
 	v4l2_dbg(1, debug, &node->dev->v4l2_dev,
-		 "%s: Set format for node %s[%d]\n", __func__, node->name,
-		 node->id);
+		 "%s: Set format for node %s\n", __func__, node->name);
 
 	return bcm2835_isp_populate_qdata_fmt(f, node);
 }
@@ -1072,6 +1068,7 @@ static int bcm2835_isp_register_node(struct bcm2835_isp_dev *dev,
 {
 	struct video_device *vfd;
 	struct vb2_queue *queue;
+	unsigned int id;
 	bool is_rgb;
 	int ret;
 
@@ -1086,31 +1083,31 @@ static int bcm2835_isp_register_node(struct bcm2835_isp_dev *dev,
 	switch (queue->type) {
 	case V4L2_BUF_TYPE_VIDEO_OUTPUT:
 		vfd->device_caps = V4L2_CAP_VIDEO_OUTPUT | V4L2_CAP_STREAMING;
-		node->id = index;
+		id = index;
 		node->vfl_dir = VFL_DIR_TX;
-		node->name = "output";
-		if (node->id >= ARRAY_SIZE(dev->component->input))
+		if (id >= ARRAY_SIZE(dev->component->input))
 			return -EINVAL;
-		node->port = &dev->component->input[node->id];
+		strscpy(node->name, "input", sizeof(node->name));
+		node->port = &dev->component->input[id];
 		break;
 	case V4L2_BUF_TYPE_VIDEO_CAPTURE:
 		vfd->device_caps = V4L2_CAP_VIDEO_CAPTURE | V4L2_CAP_STREAMING;
 		/* First Capture node starts at id 0, etc. */
-		node->id = index - BCM2835_ISP_NUM_OUTPUTS;
+		id = index - BCM2835_ISP_NUM_OUTPUTS;
 		node->vfl_dir = VFL_DIR_RX;
-		node->name = "capture";
-		if (node->id >= ARRAY_SIZE(dev->component->output))
+		if (id >= ARRAY_SIZE(dev->component->output))
 			return -EINVAL;
-		node->port = &dev->component->output[node->id];
+		snprintf(node->name, sizeof(node->name), "output%u", id);
+		node->port = &dev->component->output[id];
 		break;
 	case V4L2_BUF_TYPE_META_CAPTURE:
 		vfd->device_caps = V4L2_CAP_META_CAPTURE | V4L2_CAP_STREAMING;
-		node->id = index - BCM2835_ISP_NUM_OUTPUTS;
+		id = index - BCM2835_ISP_NUM_OUTPUTS;
 		node->vfl_dir = VFL_DIR_RX;
-		node->name = "stats";
-		if (node->id >= ARRAY_SIZE(dev->component->output))
+		if (id >= ARRAY_SIZE(dev->component->output))
 			return -EINVAL;
-		node->port = &dev->component->output[node->id];
+		strscpy(node->name, "stats", sizeof(node->name));
+		node->port = &dev->component->output[id];
 		break;
 	}
 
@@ -1169,8 +1166,8 @@ static int bcm2835_isp_register_node(struct bcm2835_isp_dev *dev,
 	}
 
 	/* Define the device names */
-	snprintf(vfd->name, sizeof(node->vfd.name), "%s-%s%d", BCM2835_ISP_NAME,
-		 node->name, node->id);
+	snprintf(vfd->name, sizeof(node->vfd.name), "%s-%s", BCM2835_ISP_NAME,
+		 node->name);
 
 	node->pad.flags = bcm2835_isp_node_is_output(node) ?
 				  MEDIA_PAD_FL_SOURCE :
@@ -1182,8 +1179,8 @@ static int bcm2835_isp_register_node(struct bcm2835_isp_dev *dev,
 	ret = video_register_device(vfd, VFL_TYPE_VIDEO, video_nr[instance]);
 	if (ret) {
 		v4l2_err(&dev->v4l2_dev,
-			 "Failed to register video %s[%d] device node\n",
-			 node->name, node->id);
+			 "Failed to register video %s device node\n",
+			 node->name);
 		goto queue_cleanup;
 	}
 
@@ -1191,8 +1188,8 @@ static int bcm2835_isp_register_node(struct bcm2835_isp_dev *dev,
 	video_set_drvdata(vfd, node);
 
 	v4l2_dbg(2, debug, &dev->v4l2_dev,
-		 "Device node %s[%d] registered as /dev/video%d\n",
-		 node->name, node->id, vfd->num);
+		 "Device node %s registered as /dev/video%d\n",
+		 node->name, vfd->num);
 
 	return 0;
 
@@ -1207,8 +1204,8 @@ static void bcm2835_isp_unregister_node(struct bcm2835_isp_node *node)
 	struct bcm2835_isp_dev *dev = node->dev;
 
 	v4l2_dbg(2, debug, &dev->v4l2_dev,
-		 "Unregistering node %s[%d] device node /dev/video%d\n",
-		 node->name, node->id, node->vfd.num);
+		 "Unregistering node %s device node /dev/video%d\n",
+		 node->name, node->vfd.num);
 
 	if (node->registered)
 		vb2_video_unregister_device(&node->vfd);

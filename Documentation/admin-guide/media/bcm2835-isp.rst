@@ -11,18 +11,17 @@ The BCM2835 Image Signal Processor (ISP) is a fixed function hardware pipeline
 that performs image processing on frames stored in memory. Frames can be Bayer,
 RGB, or YUV and are submitted to the ISP through a V4L2 output node. The ISP
 produces two processed image outputs at different resolutions and can generate
-statistics for Bayer inputs. The hardware is encapsulated by the VC4 firmware
-on BCM2835 and derivative SoCs.
+statistics for Bayer inputs.
 
 The bcm2835-isp driver
 ======================
 
 The bcm2835-isp driver lives under
 `drivers/media/platform/broadcom/bcm2835-isp` and registers a set of V4L2 video
-nodes connected through a media graph. The driver interacts with the VC4
-firmware through the VCHIQ MMAL interface, instead of configuring the hardware
-directly. The ISP functions are configured through the V4L2 extensible
-parameters framework using a dedicated params node.
+nodes connected through a media graph. The ISP functions are configured through
+the V4L2 extensible parameters framework using a dedicated params node. Instead
+of configuring the hardware directly, the driver interacts with the VideoCore4
+firmware which encapuslates the ISP through the MMAL interface.
 
 The media topology registered by the driver is represented below:
 
@@ -34,28 +33,28 @@ The media topology registered by the driver is represented below:
 
 The media graph registers the following video device nodes:
 
-- bcm2835-isp-output0: output device that queues frames to the ISP input.
-- bcm2835-isp-capture0: capture device for the main processed output.
-- bcm2835-isp-capture1: capture device for the secondary processed output.
-- bcm2835-isp-stats2: metadata capture device for ISP statistics.
+- bcm2835-isp-input: output device that queues frames to the ISP input.
+- bcm2835-isp-output0: capture device for the main processed output.
+- bcm2835-isp-output1: capture device for the secondary processed output.
+- bcm2835-isp-stats: metadata capture device for ISP statistics.
 - bcm2835-isp-params: metadata output device for ISP configuration parameters.
 
-bcm2835-isp-output0
+bcm2835-isp-input
 -------------------
 
-Frames to be processed by the ISP are queued to `bcm2835-isp-output0`. Supported
+Frames to be processed by the ISP are queued to `bcm2835-isp-input`. Supported
 input formats include Bayer, RGB, and YUV.
 
-bcm2835-isp-capture0, bcm2835-isp-capture1
+bcm2835-isp-output0, bcm2835-isp-output1
 ------------------------------------------
 
 The two capture devices return processed images in YUV or RGB formats. The
 secondary output is typically used for a lower-resolution stream.
 
-bcm2835-isp-stats2
+bcm2835-isp-stats
 ------------------
 
-The `bcm2835-isp-stats2` node provides per-frame statistics for Bayer inputs as
+The `bcm2835-isp-stats` node provides per-frame statistics for Bayer inputs as
 metadata buffers. The metadata format is described at
 :ref:`v4l2-meta-fmt-bcm2835-isp-stats`.
 
