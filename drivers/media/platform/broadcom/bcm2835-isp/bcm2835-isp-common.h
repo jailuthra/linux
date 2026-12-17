@@ -10,7 +10,6 @@
 #define BCM2835_ISP_COMMON_H
 
 #include <linux/mutex.h>
-#include <linux/spinlock.h>
 #include <linux/raspberrypi/mmal-parameters.h>
 #include <linux/raspberrypi/mmal-vchiq.h>
 
