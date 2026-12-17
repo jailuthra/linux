@@ -74,12 +74,8 @@ static_assert(sizeof(struct bcm2835_isp_stats) == 10824);
 /* Timeout for stop_streaming to allow all buffers to return */
 #define COMPLETE_TIMEOUT (2 * HZ)
 
-/* Per-queue, driver-specific private data */
+/* Current active V4L2 format for the node, used to configure the MMAL port. */
 struct bcm2835_isp_q_data {
-	/*
-	 * These parameters should be treated as gospel, with everything else
-	 * being determined from them.
-	 */
 	unsigned int bytesperline;
 	unsigned int width;
 	unsigned int height;
@@ -148,13 +144,11 @@ struct bcm2835_isp_buffer {
 	struct mmal_buffer mmal;
 };
 
-#define to_bcm2835_isp_buffer(vbuf) \
-	container_of(vbuf, struct bcm2835_isp_buffer, vb)
-
-static
-inline struct bcm2835_isp_dev *node_get_dev(struct bcm2835_isp_node *node)
+static inline struct bcm2835_isp_buffer *
+to_bcm2835_isp_buffer(struct vb2_buffer *vb)
 {
-	return node->dev;
+	return container_of_const(to_vb2_v4l2_buffer(vb),
+				  struct bcm2835_isp_buffer, vb);
 }
 
 static inline bool node_is_output(struct bcm2835_isp_node *node)
@@ -250,9 +244,9 @@ static void mmal_buffer_cb(struct vchiq_mmal_instance *instance,
 			   struct vchiq_mmal_port *port, int status,
 			   struct mmal_buffer *mmal_buf)
 {
-	struct bcm2835_isp_buffer *q_buf;
 	struct bcm2835_isp_node *node = port->cb_ctx;
-	struct bcm2835_isp_dev *dev = node_get_dev(node);
+	struct bcm2835_isp_dev *dev = node->dev;
+	struct bcm2835_isp_buffer *q_buf;
 	struct vb2_v4l2_buffer *vb2;
 
 	q_buf = container_of(mmal_buf, struct bcm2835_isp_buffer, mmal);
@@ -336,7 +330,7 @@ static void setup_mmal_port_format(struct bcm2835_isp_node *node,
 
 static int setup_mmal_port(struct bcm2835_isp_node *node)
 {
-	struct bcm2835_isp_dev *dev = node_get_dev(node);
+	struct bcm2835_isp_dev *dev = node->dev;
 	unsigned int enable = 1;
 	int ret;
 
@@ -392,7 +386,7 @@ static int bcm2835_isp_node_queue_setup(struct vb2_queue *q,
 
 	size = node->q_data.sizeimage;
 	if (size == 0) {
-		v4l2_err(&node_get_dev(node)->v4l2_dev,
+		v4l2_err(&node->dev->v4l2_dev,
 			 "%s: Image size unset in queue_setup for node %s[%d]\n",
 			 __func__, node->name, node->id);
 		return -EINVAL;
@@ -411,7 +405,7 @@ static int bcm2835_isp_node_queue_setup(struct vb2_queue *q,
 
 	node->port->current_buffer.num = *nbuffers;
 
-	v4l2_dbg(2, debug, &node_get_dev(node)->v4l2_dev,
+	v4l2_dbg(2, debug, &node->dev->v4l2_dev,
 		 "%s: Image size %u, nbuffers %u for node %s[%d]\n",
 		 __func__, sizes[0], *nbuffers, node->name, node->id);
 	return 0;
@@ -420,9 +414,8 @@ static int bcm2835_isp_node_queue_setup(struct vb2_queue *q,
 static int bcm2835_isp_buf_init(struct vb2_buffer *vb)
 {
 	struct bcm2835_isp_node *node = vb2_get_drv_priv(vb->vb2_queue);
-	struct bcm2835_isp_dev *dev = node_get_dev(node);
-	struct bcm2835_isp_buffer *buf =
-		to_bcm2835_isp_buffer(to_vb2_v4l2_buffer(vb));
+	struct bcm2835_isp_buffer *buf = to_bcm2835_isp_buffer(vb);
+	struct bcm2835_isp_dev *dev = node->dev;
 
 	buf->mmal.buffer = vb2_plane_vaddr(&buf->vb.vb2_buf, 0);
 	buf->mmal.buffer_size = vb2_plane_size(&buf->vb.vb2_buf, 0);
@@ -433,9 +426,9 @@ static int bcm2835_isp_buf_init(struct vb2_buffer *vb)
 static int bcm2835_isp_buf_prepare(struct vb2_buffer *vb)
 {
 	struct bcm2835_isp_node *node = vb2_get_drv_priv(vb->vb2_queue);
-	struct bcm2835_isp_dev *dev = node_get_dev(node);
+	struct bcm2835_isp_buffer *buf = to_bcm2835_isp_buffer(vb);
 	struct vb2_v4l2_buffer *vb2 = to_vb2_v4l2_buffer(vb);
-	struct bcm2835_isp_buffer *buf = to_bcm2835_isp_buffer(vb2);
+	struct bcm2835_isp_dev *dev = node->dev;
 	struct dma_buf *dma_buf;
 	int ret = 0;
 
@@ -513,12 +506,11 @@ static int bcm2835_isp_buf_prepare(struct vb2_buffer *vb)
 	return ret;
 }
 
-static void bcm2835_isp_node_buffer_queue(struct vb2_buffer *buf)
+static void bcm2835_isp_node_buffer_queue(struct vb2_buffer *vb)
 {
-	struct bcm2835_isp_node *node = vb2_get_drv_priv(buf->vb2_queue);
-	struct bcm2835_isp_buffer *buffer =
-		to_bcm2835_isp_buffer(to_vb2_v4l2_buffer(buf));
-	struct bcm2835_isp_dev *dev = node_get_dev(node);
+	struct bcm2835_isp_node *node = vb2_get_drv_priv(vb->vb2_queue);
+	struct bcm2835_isp_buffer *buffer = to_bcm2835_isp_buffer(vb);
+	struct bcm2835_isp_dev *dev = node->dev;
 
 	vb2_to_mmal_buffer(&buffer->mmal, &buffer->vb);
 	vchiq_mmal_submit_buffer(dev->mmal_instance, node->port, &buffer->mmal);
@@ -526,8 +518,7 @@ static void bcm2835_isp_node_buffer_queue(struct vb2_buffer *buf)
 
 static void bcm2835_isp_buffer_cleanup(struct vb2_buffer *vb)
 {
-	struct bcm2835_isp_buffer *buffer =
-		to_bcm2835_isp_buffer(to_vb2_v4l2_buffer(vb));
+	struct bcm2835_isp_buffer *buffer = to_bcm2835_isp_buffer(vb);
 
 	bcm2835_isp_mmal_buf_cleanup(&buffer->mmal);
 }
@@ -536,7 +527,7 @@ static int bcm2835_isp_node_start_streaming(struct vb2_queue *q,
 					    unsigned int count)
 {
 	struct bcm2835_isp_node *node = vb2_get_drv_priv(q);
-	struct bcm2835_isp_dev *dev = node_get_dev(node);
+	struct bcm2835_isp_dev *dev = node->dev;
 	int ret;
 
 	v4l2_dbg(1, debug, &dev->v4l2_dev, "%s: node %s[%d] (count %u)\n",
@@ -565,7 +556,7 @@ static int bcm2835_isp_node_start_streaming(struct vb2_queue *q,
 static void bcm2835_isp_node_stop_streaming(struct vb2_queue *q)
 {
 	struct bcm2835_isp_node *node = vb2_get_drv_priv(q);
-	struct bcm2835_isp_dev *dev = node_get_dev(node);
+	struct bcm2835_isp_dev *dev = node->dev;
 	int ret;
 
 	v4l2_dbg(1, debug, &dev->v4l2_dev, "%s: node %s[%d], mmal port %p\n",
@@ -633,12 +624,6 @@ static const struct vb2_ops bcm2835_isp_node_queue_ops = {
 	.stop_streaming		= bcm2835_isp_node_stop_streaming,
 };
 
-static const
-struct bcm2835_isp_fmt *get_default_format(struct bcm2835_isp_node *node)
-{
-	return node->supported_fmts[0];
-}
-
 static inline unsigned int get_bytesperline(int width,
 					    const struct bcm2835_isp_fmt *fmt)
 {
@@ -667,8 +652,8 @@ static const struct v4l2_file_operations bcm2835_isp_fops = {
 static int populate_qdata_fmt(struct v4l2_format *f,
 			      struct bcm2835_isp_node *node)
 {
-	struct bcm2835_isp_dev *dev = node_get_dev(node);
 	struct bcm2835_isp_q_data *q_data = &node->q_data;
+	struct bcm2835_isp_dev *dev = node->dev;
 	int ret;
 
 	if (!node_is_stats(node)) {
@@ -798,7 +783,7 @@ static int bcm2835_isp_enum_framesizes(struct file *file, void *priv,
 				       struct v4l2_frmsizeenum *fsize)
 {
 	struct bcm2835_isp_node *node = video_drvdata(file);
-	struct bcm2835_isp_dev *dev = node_get_dev(node);
+	struct bcm2835_isp_dev *dev = node->dev;
 	const struct bcm2835_isp_fmt *fmt;
 
 	if (node_is_stats(node) || fsize->index)
@@ -835,7 +820,7 @@ static int bcm2835_isp_node_try_fmt(struct file *file, void *priv,
 
 	fmt = find_format(f, node);
 	if (!fmt)
-		fmt = get_default_format(node);
+		fmt = node->supported_fmts[0];
 
 	if (node_is_stats(node)) {
 		f->fmt.meta.dataformat = fmt->fourcc;
@@ -890,9 +875,9 @@ static int bcm2835_isp_node_s_fmt(struct file *file, void *priv,
 	if (ret)
 		return ret;
 
-	v4l2_dbg(1, debug, &node_get_dev(node)->v4l2_dev,
-		 "%s: Set format for node %s[%d]\n",
-		 __func__, node->name, node->id);
+	v4l2_dbg(1, debug, &node->dev->v4l2_dev,
+		 "%s: Set format for node %s[%d]\n", __func__, node->name,
+		 node->id);
 
 	return populate_qdata_fmt(f, node);
 }
@@ -900,9 +885,9 @@ static int bcm2835_isp_node_s_fmt(struct file *file, void *priv,
 static int bcm2835_isp_node_s_selection(struct file *file, void *fh,
 					struct v4l2_selection *s)
 {
-	struct mmal_parameter_crop crop;
 	struct bcm2835_isp_node *node = video_drvdata(file);
-	struct bcm2835_isp_dev *dev = node_get_dev(node);
+	struct bcm2835_isp_dev *dev = node->dev;
+	struct mmal_parameter_crop crop;
 
 	if (!node_is_output(node))
 		return -EINVAL;
@@ -943,9 +928,9 @@ static int bcm2835_isp_node_s_selection(struct file *file, void *fh,
 static int bcm2835_isp_node_g_selection(struct file *file, void *fh,
 					struct v4l2_selection *s)
 {
-	struct mmal_parameter_crop crop;
 	struct bcm2835_isp_node *node = video_drvdata(file);
-	struct bcm2835_isp_dev *dev = node_get_dev(node);
+	struct bcm2835_isp_dev *dev = node->dev;
+	struct mmal_parameter_crop crop;
 	u32 crop_size = sizeof(crop);
 	int ret;
 
@@ -1026,7 +1011,7 @@ static const struct v4l2_ioctl_ops bcm2835_isp_node_ioctl_ops = {
 /* Populate node->supported_fmts with the formats supported by those ports. */
 static int bcm2835_isp_get_supported_fmts(struct bcm2835_isp_node *node)
 {
-	struct bcm2835_isp_dev *dev = node_get_dev(node);
+	struct bcm2835_isp_dev *dev = node->dev;
 	struct bcm2835_isp_fmt const **list;
 	unsigned int i, j, num_encodings;
 	u32 fourccs[MAX_SUPPORTED_ENCODINGS];
@@ -1146,7 +1131,7 @@ static int bcm2835_isp_register_node(struct bcm2835_isp_dev *dev,
 	vfd->v4l2_dev	= &dev->v4l2_dev;
 	vfd->vfl_dir	= node->vfl_dir;
 
-	node->q_data.fmt = get_default_format(node);
+	node->q_data.fmt = node->supported_fmts[0];
 	node->q_data.width = DEFAULT_DIM;
 	node->q_data.height = DEFAULT_DIM;
 	node->q_data.bytesperline =
@@ -1217,7 +1202,7 @@ queue_cleanup:
 /* Unregister one of the /dev/video<N> nodes associated with the ISP. */
 static void bcm2835_unregister_node(struct bcm2835_isp_node *node)
 {
-	struct bcm2835_isp_dev *dev = node_get_dev(node);
+	struct bcm2835_isp_dev *dev = node->dev;
 
 	v4l2_dbg(2, debug, &dev->v4l2_dev,
 		 "Unregistering node %s[%d] device node /dev/video%d\n",
