@@ -11,15 +11,18 @@ The BCM2835 Image Signal Processor (ISP) is a fixed function hardware pipeline
 that performs image processing on frames stored in memory. Frames can be Bayer,
 RGB, or YUV and are submitted to the ISP through a V4L2 output node. The ISP
 produces two processed image outputs at different resolutions and can generate
-statistics for Bayer inputs.
+statistics for Bayer inputs. The hardware is encapsulated by the VC4 firmware
+on BCM2835 and derivative SoCs.
 
 The bcm2835-isp driver
 ======================
 
 The bcm2835-isp driver lives under
 `drivers/media/platform/broadcom/bcm2835-isp` and registers a set of V4L2 video
-nodes connected through a media graph. The pipeline is configured through the
-V4L2 extensible parameters framework using a dedicated params node.
+nodes connected through a media graph. The driver interacts with the VC4
+firmware through the VCHIQ MMAL interface, instead of configuring the hardware
+directly. The ISP functions are configured through the V4L2 extensible
+parameters framework using a dedicated params node.
 
 The media topology registered by the driver is represented below:
 

@@ -584,9 +584,8 @@ static void bcm2835_isp_node_stop_streaming(struct vb2_queue *q)
 		}
 	}
 
-	atomic_dec(&dev->num_streaming);
 	/* If all ports disabled, then disable the component */
-	if (atomic_read(&dev->num_streaming) == 0) {
+	if (atomic_dec_and_test(&dev->num_streaming)) {
 		ret = bcm2835_isp_params_drop_ls_ref(dev->params);
 		if (ret)
 			v4l2_err(&dev->v4l2_dev,
@@ -732,6 +731,7 @@ static int bcm2835_isp_node_g_fmt(struct file *file, void *priv,
 				  struct v4l2_format *f)
 {
 	struct bcm2835_isp_node *node = video_drvdata(file);
+	struct bcm2835_isp_q_data *q_data = &node->q_data;
 
 	if (f->type != node->queue.type)
 		return -EINVAL;
@@ -740,20 +740,19 @@ static int bcm2835_isp_node_g_fmt(struct file *file, void *priv,
 		f->fmt.meta.dataformat = V4L2_META_FMT_BCM2835_ISP_STATS;
 		f->fmt.meta.buffersize =
 			node->port->minimum_buffer.size;
-	} else {
-		struct bcm2835_isp_q_data *q_data = &node->q_data;
-
-		f->fmt.pix.width = q_data->width;
-		f->fmt.pix.height = q_data->height;
-		f->fmt.pix.field = V4L2_FIELD_NONE;
-		f->fmt.pix.pixelformat = q_data->fmt->fourcc;
-		f->fmt.pix.bytesperline = q_data->bytesperline;
-		f->fmt.pix.sizeimage = q_data->sizeimage;
-		f->fmt.pix.colorspace = q_data->colorspace;
-		f->fmt.pix.ycbcr_enc = q_data->ycbcr_enc;
-		f->fmt.pix.xfer_func = q_data->xfer_func;
-		f->fmt.pix.quantization = q_data->quantization;
+		return 0;
 	}
+
+	f->fmt.pix.width = q_data->width;
+	f->fmt.pix.height = q_data->height;
+	f->fmt.pix.field = V4L2_FIELD_NONE;
+	f->fmt.pix.pixelformat = q_data->fmt->fourcc;
+	f->fmt.pix.bytesperline = q_data->bytesperline;
+	f->fmt.pix.sizeimage = q_data->sizeimage;
+	f->fmt.pix.colorspace = q_data->colorspace;
+	f->fmt.pix.ycbcr_enc = q_data->ycbcr_enc;
+	f->fmt.pix.xfer_func = q_data->xfer_func;
+	f->fmt.pix.quantization = q_data->quantization;
 
 	return 0;
 }
